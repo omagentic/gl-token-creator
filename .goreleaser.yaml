@@ -1,0 +1,29 @@
+# Release build: `git tag vX.Y.Z && git push --tags` runs it in CI
+# (.github/workflows/release.yml). Try it locally with `task release-check`.
+version: 2
+
+project_name: gl-token-creator
+
+builds:
+  - main: ./cmd/gl-token-creator
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{.Version}}"]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [LICENSE, README.md, CHANGELOG.md]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  disable: true # CHANGELOG.md is the changelog
+
+release:
+  draft: true
