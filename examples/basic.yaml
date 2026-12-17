@@ -1,0 +1,28 @@
+# A token for an automation account: clone, push and merge
+# requests on two projects and one group. See docs/config.md.
+version: 1
+host: gitlab.example.com
+
+token:
+  name: backend-automation
+  description: Backend team's automation
+  expires_in: 90d
+
+projects:
+  - path: acme/api
+  - path: acme/docs
+    permissions: [read_project, download_code]   # read-only for this one
+
+groups:
+  - path: acme/libraries
+
+permissions:
+  - read_project
+  - download_code
+  - push_code
+  - read_merge_request
+  - create_merge_request
+  - update_merge_request
+
+user_permissions:
+  - read_user

@@ -1,0 +1,69 @@
+# gl-token-creator configuration
+#
+# Describes one GitLab fine-grained personal access token: which projects and
+# groups it reaches and what it may do there. Check it with
+#   gl-token-creator plan -c gl-token-creator.yaml
+# and create the token with
+#   gl-token-creator create -c gl-token-creator.yaml
+# List the permissions your GitLab offers with
+#   gl-token-creator permissions --host gitlab.example.com
+# Reference: https://github.com/omagentic/gl-token-creator/blob/main/docs/config.md
+
+version: 1
+
+# The GitLab instance. The token belongs to the account you are logged in
+# with there (glab auth login --hostname gitlab.example.com).
+host: gitlab.example.com
+
+token:
+  name: omarig-team-alpha
+  description: 'omarig team alpha: the agents'' token'
+  # Lifetime: days (30d), weeks (4w) or hours in steps of 24 (720h), at
+  # most 365 days. Or a fixed date instead: expires_at: 2027-03-31
+  expires_in: 90d
+
+# omarig support: every repo in this omarig rigs.yaml that lives on the host
+# above becomes a project of the token, with the default permissions below.
+# A relative path is relative to this file.
+omarig_rigs: ../alpha/rigs.yaml
+
+# More projects besides those in rigs.yaml (optional). An entry for a project
+# from rigs.yaml replaces it, e.g. to give it other permissions.
+# projects:
+#   - path: my-group/another-project
+
+# Groups the token reaches (optional). A group includes its projects.
+# groups:
+#   - path: my-group/my-subgroup
+
+# Default permissions for every project and group above. This set covers
+# day-to-day development work on a project and nothing beyond it.
+permissions:
+  - read_project           # look the project up (glab and git tooling do this first)
+  - read_namespace         # resolve the project's group/namespace
+  - read_code              # browse files and blobs through the API
+  - download_code          # git clone, fetch and pull over HTTPS
+  - push_code              # git push of new commits and branches
+  - read_repository        # read the repository tree, refs and compares
+  - read_commit            # read commits and their diffs
+  - read_branch            # list branches
+  - read_merge_request     # read merge requests, their diffs and discussions
+  - create_merge_request   # open merge requests
+  - update_merge_request   # edit merge requests (title, description, draft state)
+  - read_work_item         # read issues
+  - create_work_item       # open issues and write comments (notes) on issues and merge requests
+  - update_work_item       # edit issues
+  - read_label             # read labels of issues and merge requests
+  - read_pipeline          # see the CI status of a branch or merge request
+  - read_job               # read CI job logs to fix a failing pipeline
+  # Deliberately left out; add one only if you mean it:
+  # - approve_merge_request  # reviews stay with a human
+  # - merge_merge_request    # merging stays with a human
+  # - create_pipeline        # running pipelines can reach deployment secrets
+  # - run_job                # running jobs can reach deployment secrets
+  # - create_wiki            # only if the team maintains the wiki
+  # - create_release         # releasing stays with a human
+
+# Permissions on the token owner's account rather than on a project.
+user_permissions:
+  - read_user              # read the token owner's own account (GET /user; glab checks it after login)

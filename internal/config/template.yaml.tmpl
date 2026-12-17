@@ -1,0 +1,66 @@
+# gl-token-creator configuration
+#
+# Describes one GitLab fine-grained personal access token: which projects and
+# groups it reaches and what it may do there. Check it with
+#   gl-token-creator plan -c {{.File}}
+# and create the token with
+#   gl-token-creator create -c {{.File}}
+# List the permissions your GitLab offers with
+#   gl-token-creator permissions --host {{.Host}}
+# Reference: https://github.com/omagentic/gl-token-creator/blob/main/docs/config.md
+
+version: 1
+
+# The GitLab instance. The token belongs to the account you are logged in
+# with there (glab auth login --hostname {{.Host}}).
+host: {{yaml .Host}}
+
+token:
+  name: {{yaml .Name}}
+  description: {{yaml .Description}}
+  # Lifetime: days (30d), weeks (4w) or hours in steps of 24 (720h), at
+  # most 365 days. Or a fixed date instead: expires_at: 2027-03-31
+  expires_in: {{.ExpiresIn}}
+{{- if .OmarigRigs}}
+
+# omarig support: every repo in this omarig rigs.yaml that lives on the host
+# above becomes a project of the token, with the default permissions below.
+# A relative path is relative to this file.
+omarig_rigs: {{yaml .OmarigRigs}}
+
+# More projects besides those in rigs.yaml (optional). An entry for a project
+# from rigs.yaml replaces it, e.g. to give it other permissions.
+# projects:
+#   - path: my-group/another-project
+{{- else}}
+
+# The projects the token reaches, by their full path (group/subgroup/project).
+projects:
+  - path: my-group/my-project
+    # Optional: a permission list for this project only. It replaces the
+    # default list below for this project.
+    # permissions:
+    #   - read_project
+    #   - download_code
+{{- end}}
+
+# Groups the token reaches (optional). A group includes its projects.
+# groups:
+#   - path: my-group/my-subgroup
+
+# Default permissions for every project and group above. This set covers
+# day-to-day development work on a project and nothing beyond it.
+permissions:
+{{- range .Resource}}
+  - {{printf "%-22s" .Name}} # {{.Why}}
+{{- end}}
+  # Deliberately left out; add one only if you mean it:
+{{- range .Excluded}}
+  # - {{printf "%-22s" .Name}} # {{.Why}}
+{{- end}}
+
+# Permissions on the token owner's account rather than on a project.
+user_permissions:
+{{- range .User}}
+  - {{printf "%-22s" .Name}} # {{.Why}}
+{{- end}}
