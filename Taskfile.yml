@@ -1,0 +1,74 @@
+# Development tasks (https://taskfile.dev). Tools: `mise install` (mise.toml).
+version: "3"
+
+vars:
+  BIN: gl-token-creator{{exeExt}}
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+
+tasks:
+  default:
+    desc: Run the checks CI runs
+    cmds:
+      - task: fmt-check
+      - task: vet
+      - task: lint
+      - task: test
+
+  setup:
+    desc: Install the pinned tools and turn on the commit hook
+    cmds:
+      - mise install
+      - git config --local core.hooksPath .githooks
+
+  build:
+    desc: Build the binary for this machine
+    cmds:
+      - go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o {{.BIN}} ./cmd/gl-token-creator
+
+  cross-build:
+    desc: Build for every release platform into dist/ (no archives)
+    cmds:
+      - for: [linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64, windows/arm64]
+        cmd: >-
+          GOOS={{splitList "/" .ITEM | first}} GOARCH={{splitList "/" .ITEM | last}} CGO_ENABLED=0
+          go build -trimpath -o dist/{{splitList "/" .ITEM | first}}-{{splitList "/" .ITEM | last}}/gl-token-creator{{if eq (splitList "/" .ITEM | first) "windows"}}.exe{{end}}
+          ./cmd/gl-token-creator
+
+  test:
+    desc: Run the tests
+    cmds:
+      - go test -race ./...
+
+  update-golden:
+    desc: Rewrite the golden config templates after an intended change
+    cmds:
+      - go test ./internal/config -update
+
+  vet:
+    cmds:
+      - go vet ./...
+
+  lint:
+    desc: Run golangci-lint
+    cmds:
+      - golangci-lint run
+
+  fmt:
+    desc: Format the code
+    cmds:
+      - gofmt -w .
+
+  fmt-check:
+    cmds:
+      - test -z "$(gofmt -l .)" || (gofmt -l . && echo "run task fmt" && exit 1)
+
+  vuln:
+    desc: Check the dependencies for known vulnerabilities
+    cmds:
+      - go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  release-check:
+    desc: Dry-run of the release build
+    cmds:
+      - goreleaser release --snapshot --clean

@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Git pre-commit hook: blocks a commit whose author or committer e-mail is not
+# a GitHub noreply address, and one whose staged changes hold a secret or an
+# e-mail address that is not a placeholder (gitleaks, .gitleaks.toml).
+#
+# Turned on by `task setup` (core.hooksPath = .githooks), or by hand:
+#   git config --local core.hooksPath .githooks
+# Skip it once with GLTC_ALLOW_ANY_EMAIL=1 (identity check only) or
+# git commit --no-verify (everything). CI runs the gitleaks check again.
+set -euo pipefail
+
+# Checks the author and the committer e-mail of the commit being made.
+# Globals:
+#   GLTC_ALLOW_ANY_EMAIL (read)
+# Outputs:
+#   The reason and the fix to stderr.
+# Returns:
+#   0 if both are allowed, 1 otherwise.
+check_identity() {
+  local failed=0 author committer
+  [[ "${GLTC_ALLOW_ANY_EMAIL:-0}" != 1 ]] || return 0
+  author=$(email_of GIT_AUTHOR_IDENT)
+  committer=$(email_of GIT_COMMITTER_IDENT)
+  check_email author || failed=1
+  # Usually the same address: one message is enough.
+  if [[ "${committer}" != "${author}" ]]; then
+    check_email committer || failed=1
+  fi
+  return "${failed}"
+}
+
+# Checks the staged changes for secrets and e-mail addresses with gitleaks.
+# Outputs:
+#   gitleaks' findings and the way on to stderr.
+# Returns:
+#   0 if nothing was found, 1 otherwise.
+check_staged() {
+  if ! command -v gitleaks >/dev/null 2>&1; then
+    printf '%s\n' \
+      "commit blocked: gitleaks is not installed. Run mise install (mise.toml pins it)" \
+      "(or commit with --no-verify, which skips this check)." >&2
+    return 1
+  fi
+  if ! gitleaks git --pre-commit --staged --redact --verbose --no-banner \
+    --log-level warn >&2; then
+    printf '%s\n' \
+      "commit blocked: gitleaks found something in the staged changes." \
+      "Remove it. A false alarm: add '# gitleaks:allow' on that line, or" \
+      "extend .gitleaks.toml." >&2
+    return 1
+  fi
+}
+
+# Prints the e-mail address of an identity of the commit being made.
+# Arguments:
+#   $1: GIT_AUTHOR_IDENT or GIT_COMMITTER_IDENT
+# Outputs:
+#   The address to stdout; nothing if git knows no such identity.
+# Returns:
+#   0, also if there is no such identity.
+email_of() {
+  local ident
+  ident=$(git var "$1" 2>/dev/null) || return 0
+  ident=${ident#*<}
+  printf '%s\n' "${ident%%>*}"
+}
+
+# Checks one identity of the commit being made.
+# Arguments:
+#   $1: author or committer
+# Outputs:
+#   The reason and the fix to stderr.
+# Returns:
+#   0 if the e-mail is a GitHub noreply address, 1 otherwise.
+check_email() {
+  local role=$1 email var
+  case ${role} in
+    author) var=GIT_AUTHOR_IDENT ;;
+    *) var=GIT_COMMITTER_IDENT ;;
+  esac
+  email=$(email_of "${var}")
+  if [[ -z "${email}" ]]; then
+    printf '%s\n' \
+      "commit blocked: no ${role} identity. Set one:" \
+      "  git config --local user.name '<name>'" \
+      "  git config --local user.email '<id>+<user>@users.noreply.github.com'" \
+      >&2
+    return 1
+  fi
+  case ${email} in
+    *@users.noreply.github.com | noreply@github.com) return 0 ;;
+  esac
+  printf '%s\n' \
+    "commit blocked: the ${role} e-mail ${email} is not a GitHub noreply" \
+    "address, and commits are public. Use yours (github.com/settings/emails):" \
+    "  git config --local user.email '<id>+<user>@users.noreply.github.com'" \
+    "Or set GLTC_ALLOW_ANY_EMAIL=1 for this commit." >&2
+  return 1
+}
+
+# Runs both checks, so one run reports everything that is wrong.
+# Returns:
+#   0 if the commit may go on, 1 otherwise.
+main() {
+  local failed=0
+  check_identity || failed=1
+  check_staged || failed=1
+  return "${failed}"
+}
+
+main "$@"

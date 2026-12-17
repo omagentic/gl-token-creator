@@ -1,0 +1,8 @@
+# Build output
+/dist/
+/gl-token-creator
+/gl-token-creator.exe
+
+# Local configs and tokens (may name private projects; never commit a token)
+/gl-token-creator.yaml
+*.token

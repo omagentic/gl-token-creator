@@ -1,0 +1,26 @@
+# gitleaks configuration for the pre-commit hook (.githooks/pre-commit) and
+# the CI check (.github/workflows/gitleaks.yml): gitleaks' default rules plus
+# one rule for e-mail addresses.
+
+title = "gl-token-creator"
+
+[extend]
+useDefault = true
+
+# Docs, examples and tests use placeholders. A real address in a file is
+# usually somebody's private one, so every other address is reported.
+[[rules]]
+id = "e-mail-address"
+description = "E-mail address that is not a placeholder or a noreply address"
+regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'''
+keywords = ["@"]
+
+  [[rules.allowlists]]
+  description = "documentation domains, GitHub noreply addresses, SSH URLs"
+  regexTarget = "match"
+  regexes = [
+    '''@(?:[A-Za-z0-9-]+\.)*example\.(?:com|org|net|invalid)$''',
+    '''@users\.noreply\.github\.com$''',
+    '''^noreply@github\.com$''',
+    '''^git@''',
+  ]

@@ -1,0 +1,8 @@
+# Development tools, pinned. `mise install` sets them up; `task setup` also
+# turns on the commit hook.
+[tools]
+go = "1.27.5"
+task = "3.55.0"
+golangci-lint = "2.16.0"
+gitleaks = "8.30.1"
+goreleaser = "2.20.6"
